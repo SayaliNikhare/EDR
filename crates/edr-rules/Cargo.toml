@@ -1,0 +1,9 @@
+[package]
+name = "edr-rules"
+version = "0.2.0"
+edition = "2021"
+
+# Owned by Person B. Depends ONLY on the contract, never on edr-graph,
+# so B can build and test every rule without A's code.
+[dependencies]
+edr-core = { path = "../edr-core" }
