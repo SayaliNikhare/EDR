@@ -78,3 +78,36 @@ impl ProcessGraph for MockGraph {
         300_000_000_000
     }
 }
+
+// ---------------------------------------------------------------------------
+// Event builders for rule tests
+// ---------------------------------------------------------------------------
+
+/// Exec event for a process already added with `MockGraph::proc`.
+pub fn exec_ev(g: &MockGraph, key: ProcKey) -> Event {
+    let n = g.node(key).expect("add the process with g.proc() first");
+    Event::Exec {
+        ts_ns: n.exec_ns.unwrap_or(key.start_ns),
+        pid: key.pid,
+        ppid: n.parent.map(|p| p.pid).unwrap_or(0),
+        start_ns: key.start_ns,
+        uid: n.uid,
+        euid: None,
+        comm: n.comm.clone(),
+        filename: n.filename.clone(),
+        argv: n.argv.clone(),
+        argv_truncated: false,
+    }
+}
+
+pub fn fork_ev(child: ProcKey, parent: ProcKey) -> Event {
+    Event::Fork { ts_ns: child.start_ns, pid: child.pid, ppid: parent.pid, start_ns: child.start_ns, parent_start_ns: Some(parent.start_ns), uid: 0 }
+}
+
+pub fn exit_ev(key: ProcKey, ts_ns: u64) -> Event {
+    Event::Exit { ts_ns, pid: key.pid, start_ns: Some(key.start_ns), exit_code: Some(0) }
+}
+
+pub fn connect_ev(key: ProcKey, ts_ns: u64, daddr: &str, dport: u16) -> Event {
+    Event::Connect { ts_ns, pid: key.pid, start_ns: Some(key.start_ns), daddr: daddr.into(), dport, family: 2 }
+}
