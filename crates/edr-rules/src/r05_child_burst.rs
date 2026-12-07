@@ -36,7 +36,7 @@ impl Rule for ChildBurst {
         }
         let Some(pkey) = child.parent else { return vec![] };
         let Some(parent) = g.node(pkey) else { return vec![] };
-        if matches_any(&parent.filename, HIGH_VOLUME_PARENTS) || under_installer(g, pkey) {
+        if is_kernel_thread(parent) || matches_any(&parent.filename, HIGH_VOLUME_PARENTS) || under_installer(g, pkey) {
             return vec![];
         }
 
@@ -100,6 +100,13 @@ mod tests {
         let mut g = MockGraph::new();
         let p = g.proc(100, SEC, None, "/usr/bin/bash", &["bash"], 1000);
         assert!(burst(&mut g, p, 30, 2 * SEC).is_empty()); // 1 child / 2 s
+    }
+
+    #[test]
+    fn kernel_thread_burst_at_boot_is_excluded() {
+        let mut g = MockGraph::new();
+        let kthreadd = g.proc(2, SEC, None, "", &[], 0);
+        assert!(burst(&mut g, kthreadd, 40, 1_000_000).is_empty()); // 40 kworkers in 40 ms
     }
 
     #[test]

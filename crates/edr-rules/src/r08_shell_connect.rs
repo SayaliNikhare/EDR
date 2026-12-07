@@ -1,7 +1,8 @@
 //! R8 Shell Process Initiating Network Connection (T1105, T1059).
 //! Trigger: an IPv4/IPv6 connect from a shell/interpreter, or from a process
 //! whose nearest shell/interpreter ancestor started within the last 30 s.
-//! Local DNS lookups (loopback port 53) are ignored. One alert per process.
+//! DNS lookups (port 53) are ignored, so the alert shows the real destination.
+//! One alert per process.
 //! Severity High.
 
 use edr_core::{Alert, Event, ProcKey, ProcNode, ProcessGraph, Rule, Severity};
@@ -17,10 +18,6 @@ pub struct ShellConnect {
     dedup: Dedup,
 }
 
-fn is_loopback(addr: &str) -> bool {
-    addr.starts_with("127.") || addr == "::1"
-}
-
 impl Rule for ShellConnect {
     fn id(&self) -> &str {
         "R8_SHELL_CONNECT"
@@ -28,7 +25,7 @@ impl Rule for ShellConnect {
 
     fn on_event(&mut self, ev: &Event, key: Option<ProcKey>, g: &dyn ProcessGraph) -> Vec<Alert> {
         let Event::Connect { ts_ns, daddr, dport, family, .. } = ev else { return vec![] };
-        if !matches!(family, 2 | 10) || (*dport == 53 && is_loopback(daddr)) {
+        if !matches!(family, 2 | 10) || *dport == 53 {
             return vec![];
         }
         let Some(key) = key else { return vec![] };
@@ -96,10 +93,14 @@ mod tests {
     }
 
     #[test]
-    fn local_dns_lookup_is_ignored() {
+    fn dns_lookups_are_skipped_and_real_destination_reported() {
         let mut g = MockGraph::new();
-        let sh = g.proc(10, 100 * SEC, None, "/usr/bin/sh", &["sh"], 33);
-        let a = ShellConnect::default().on_event(&connect_ev(sh, 101 * SEC, "127.0.0.53", 53), Some(sh), &g);
-        assert!(a.is_empty());
+        let sh = g.proc(10, 100 * SEC, None, "/usr/bin/sh", &["sh", "-c", "curl x"], 1000);
+        let curl = g.proc(11, 101 * SEC, Some(sh), "/usr/bin/curl", &["curl", "x"], 1000);
+        let mut r = ShellConnect::default();
+        assert!(r.on_event(&connect_ev(curl, 102 * SEC, "127.0.0.53", 53), Some(curl), &g).is_empty());
+        assert!(r.on_event(&connect_ev(curl, 102 * SEC, "8.8.8.8", 53), Some(curl), &g).is_empty());
+        let a = r.on_event(&connect_ev(curl, 103 * SEC, "93.184.216.34", 80), Some(curl), &g);
+        assert_eq!(a[0].evidence["destination"], "93.184.216.34:80");
     }
 }

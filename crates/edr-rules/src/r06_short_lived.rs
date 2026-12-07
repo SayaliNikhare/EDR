@@ -36,7 +36,7 @@ impl Rule for ShortLived {
         let Some(key) = key else { return vec![] };
         let Some(pkey) = g.node(key).and_then(|n| n.parent) else { return vec![] };
         let Some(parent) = g.node(pkey) else { return vec![] };
-        if matches_any(&parent.filename, HIGH_VOLUME_PARENTS) || under_installer(g, pkey) {
+        if is_kernel_thread(parent) || matches_any(&parent.filename, HIGH_VOLUME_PARENTS) || under_installer(g, pkey) {
             return vec![];
         }
 

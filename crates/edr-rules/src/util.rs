@@ -64,6 +64,11 @@ pub fn is_runtime(n: &ProcNode) -> bool {
 pub fn is_shell_or_runtime(n: &ProcNode) -> bool {
     is_shell(n) || is_runtime(n)
 }
+/// kthreadd (pid 2) and kernel threads: they spawn bursts of kernel workers
+/// at boot and under load, which is never an attack signal.
+pub fn is_kernel_thread(n: &ProcNode) -> bool {
+    n.key.pid == 2 || n.comm.starts_with("kthread")
+}
 pub fn in_writable_dir(path: &str) -> bool {
     WRITABLE_DIRS.iter().any(|d| path.starts_with(d))
 }
