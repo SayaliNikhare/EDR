@@ -1,3 +1,6 @@
+//! edr-core: the frozen contract between the graph (Person A) and the rules (Person B).
+//!
+//! Change only through a joint `core/*` PR approved by both. Bump CONTRACT_VERSION
 //! on every change so a mismatch is obvious in logs and alerts.
 //!
 //! Units and clocks (fixed for the whole project):
